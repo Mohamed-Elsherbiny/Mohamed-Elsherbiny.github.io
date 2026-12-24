@@ -280,14 +280,57 @@
 <div class="adjust"><label>Model variance <output id="pv"></output><input id="vp" type="range" min="1" max="40" value="4"></label><label>GPS variance <output id="rv"></output><input id="vr" type="range" min="1" max="40" value="16"></label><button id="restart">Reset</button></div>
 <div id="costplot" style="height:310px"></div><strong id="metrics" aria-live="polite"></strong>
 <p>As \(R\to0\), \(K\to1\). As \(R\to\infty\), \(K\to0\). For fixed \(R\), increasing \(P^-\) gives GPS more influence.</p><a href="#precision">Continue →</a></section>
-<section class="slide lesson" id="precision"><div class="badge">04 · Posterior variance</div><h2>How uncertain is 82 km/h?</h2><p>Let \(y=x+v\), with zero-mean noise of variance \(R\). Define the errors \(\tilde x^\pm=x-\hat x^\pm\). Assume \(E[\tilde x^-v]=0\).</p>
-\[\begin{aligned}\tilde x^+&=x-\hat x^- -K(x+v-\hat x^-)\\&=(1-K)\tilde x^- -Kv.\end{aligned}\]
-<details><summary>1 · Square the error before taking its expectation</summary>
-\[\begin{aligned}P^+&=E[(\tilde x^+)^2]\\&=(1-K)^2P^-+K^2R\\&\quad-2K(1-K)E[\tilde x^-v]\\&=(1-K)^2P^-+K^2R.\end{aligned}\]
-<p>This expression works for any fixed gain. A larger gain reduces the first contribution and increases the second.</p></details>
-<details><summary>2 · Substitute the optimal gain</summary>
-\[\begin{aligned}P^+&=P^- -2KP^-+K^2(P^-+R)\\&=P^- -2KP^-+KP^-\\&=(1-K)P^-=3.2.\end{aligned}\]
-<p>We used \(K(P^-+R)=P^-\). The new standard deviation is \(\sqrt{3.2}=1.79\) km/h. Would reading the same GPS packet twice supply independent information?</p></details><a href="#motion">Continue →</a></section>
+<section class="slide lesson" id="precision"><div class="badge">04 · Posterior variance</div>
+<h2>How can a noisier GPS improve our estimate?</h2>
+<p>Return to the original readings. We kept 80% of the model prediction and 20% of GPS. That gives us a speed. How much uncertainty comes with it?</p>
+\[\hat x^+=0.8(80)+0.2(90)=82\ \text{km/h}\]
+<p><b>Think of repeating the experiment at the same true speed.</b> The model and GPS errors change each time. We want the typical size of the final error across those trials. The 10 km/h gap between readings is the innovation. We still don’t know the true speed \(x\).</p>
+<details><summary>1 · How much of each error reaches the final estimate?</summary>
+<p>Define each error as true speed minus estimate. The model error is \(\tilde x^-=x-\hat x^-\). GPS reads \(y=x+v\), so its error in this convention is \(x-y=-v\).</p>
+\[\begin{aligned}
+\hat x^+&=(1-K)\hat x^-+Ky\\
+\tilde x^+&=x-\hat x^+\\
+&=(1-K)x+Kx-(1-K)\hat x^- -Ky\\
+&=(1-K)(x-\hat x^-)+K(x-y)\\
+&=(1-K)\tilde x^- -Kv.
+\end{aligned}\]
+<p>We split \(x\) into two parts because the weights add to one. Here the remaining error is \(0.8\tilde x^- -0.2v\). A GPS reading that is too high pushes our estimate up, so the true speed minus our estimate goes down.</p></details>
+<details><summary>2 · Why do the weights get squared?</summary>
+<p>Assume both errors have zero mean. Positive and negative errors cancel on average, so we square each trial’s error first. The expectation \(E\) averages over trials. For zero-mean errors this gives the variance.</p>
+\[\begin{aligned}
+P^+&=E[(\tilde x^+)^2]\\
+&=E[((1-K)\tilde x^- -Kv)^2]\\
+&=(1-K)^2 E[(\tilde x^-)^2]+K^2 E[v^2]\\
+&\quad-2K(1-K)E[\tilde x^-v].
+\end{aligned}\]
+<p>Use \((a-b)^2=a^2+b^2-2ab\). Multiplying an error by 0.2 multiplies its squared error by \(0.2^2=0.04\).</p></details>
+<details><summary>3 · Why does the cross term disappear?</summary>
+<p>The model error and fresh GPS noise are independent in this example. Their product can be nonzero on any one trial, but its average is zero.</p>
+\[E[\tilde x^-v]=E[\tilde x^-]E[v]=0.\]
+<p>Substitute \(E[(\tilde x^-)^2]=P^-\) and \(E[v^2]=R\). For any fixed gain we get</p>
+\[\boxed{P^+=(1-K)^2P^-+K^2R}.\]
+<p>Reusing the same GPS packet breaks independence because the estimate already contains some of that noise.</p></details>
+<details><summary>4 · Put in the numbers. Did GPS help?</summary>
+<p style="color:#76afff">Model contribution · \(0.8^2\times 4=2.56\)</p>
+<p style="color:#ffb464">GPS contribution · \(0.2^2\times 16=0.64\)</p>
+<div style="background:#374151;height:18px;border-radius:4px;overflow:hidden" role="img" aria-label="Of the original variance of 4, model error contributes 2.56, GPS noise contributes 0.64 and 0.8 is removed"><div style="width:80%;height:100%;background:linear-gradient(to right,#76afff 80%,#ffb464 80%)"></div></div>
+<p>The full bar is the original variance of 4. The model contribution fell by 1.44 and GPS added back only 0.64. The grey gap is the net reduction of 0.80.</p>
+\[P^+=2.56+0.64=3.20\;(\text{km/h})^2\]
+\[\sigma^+=\sqrt{3.20}\approx 1.79\;\text{km/h}\]
+<p><b>Our estimate is 82 km/h with a standard deviation of 1.79 km/h.</b> This improves on 2 km/h across repeated trials. An individual estimate can still be farther from the truth.</p></details>
+<details><summary>5 · How do we get the shortcut P⁺ = (1 − K)P⁻?</summary>
+<p>Only now use the optimal gain from section 02. Multiply both sides by the denominator.</p>
+\[K=\frac{P^-}{P^-+R}\ \Rightarrow\ K(P^-+R)=P^-.\]
+\[\begin{aligned}
+P^+&=(1-K)^2P^-+K^2R\\
+&=P^- -2KP^-+K^2(P^-+R)\\
+&=P^- -2KP^-+K\underbrace{[K(P^-+R)]}_{P^-}\\
+&=P^- -KP^-=(1-K)P^-\\
+&=0.8(4)=3.2.
+\end{aligned}\]
+<p>Check your understanding. If we forced equal weights, would GPS still help?</p>
+<details><summary>Reveal the equal-weight result</summary><p>Use the full formula because 0.5 is not the optimal gain here. \(P^+=0.5^2(4)+0.5^2(16)=5\). That exceeds the original 4. Giving too much weight to GPS makes our estimate less precise.</p></details></details>
+<a href="#motion">Continue to prediction →</a></section>
 <section class="slide lesson" id="motion"><div class="badge">05 · Prediction</div><h2>What changes one second later?</h2><p>Start a new example in m/s. Known acceleration \(a_k\) changes speed. Unmodeled acceleration contributes a random speed increment \(w_k\) with mean zero and variance \(Q_k\), independent of past errors.</p>
 \[v_{k+1}=v_k+a_k\Delta t+w_k\]
 <details><summary>1 · Predict the mean, then subtract</summary>
