@@ -223,6 +223,7 @@
       }
     }
   main,.slide,.lesson>*{min-width:0} .lesson details{border-left:3px solid #639ffb;background:#101722;padding:1rem;line-height:1.65}.lesson summary,.lesson button{cursor:pointer;color:#a6ceff;font-weight:600}.lesson button{background:#152238;border:1px solid #5384c4;padding:.7rem 1rem;border-radius:8px;font-size:1rem}.lesson a{color:#86c2ff}.adjust{display:flex;flex-wrap:wrap;gap:1rem;align-items:center}.adjust label{flex:1;min-width:145px}.adjust input{display:block;width:100%}mjx-container[display=true]{overflow-x:auto;overflow-y:hidden;padding:.45em 0;max-width:100%}@media(max-width:1024px){nav{max-height:18vh}body{grid-template-rows:auto minmax(0,1fr)}}
+.worked{border-left:3px solid #53d8ac;background:#0b191e;padding:1rem 1.25rem;line-height:1.55;min-width:0}.worked h3{margin:0;color:#7ce6c5;font-size:1.18rem}.worked p{margin:.65rem 0}.slide .worked details.walk{margin-top:.7rem;background:#111f2e;border-left:2px solid #649ee9;padding:.8rem 1rem}.walk summary{color:#b4d7ff;font-weight:600;cursor:pointer}.worked td{font-variant-numeric:tabular-nums}.slide{height:auto;overflow:visible}
 </style>
 </head>
 <body>
@@ -262,11 +263,17 @@
     </ul>
   </nav>
   
-  <main><section class="slide lesson" id="speed"><div class="badge">01 · Vehicle speed</div><h2>How fast are we going?</h2><p>The model predicts <b style="color:#76afff">80 km/h</b> with a standard deviation of 2 km/h. GPS reports <b style="color:#ffb464">90 km/h</b> with a standard deviation of 4 km/h. Both estimates are unbiased and their errors are independent.</p>
+  <main><section class="slide lesson" id="speed"><div class="badge">01 · Vehicle speed</div><h2>How fast are we going?</h2>
+<div class="worked"><h3>What does “off by about 2” mean?</h3><p>Imagine a test track where the true speed is 80 km/h. A model predicts 78 or 82 equally often. The errors are +2 and −2. Their average is zero, yet both predictions miss by 2.</p>
+<details class="walk" open><summary>How do we measure the miss without cancellation?</summary><p>Square the errors, average, then take the square root. The average square is (4 + 4)/2 = 4 (km/h)². This is the variance here because the mean error is zero. Its square root, 2 km/h, is the standard deviation. An unbiased estimate has zero average error over repeated trials. Independent errors mean knowing one error gives no information about the other. Now leave the test track. The true speed below is unknown.</p></details></div>
+<p>The model predicts <b style="color:#76afff">80 km/h</b> with a standard deviation of 2 km/h. GPS reports <b style="color:#ffb464">90 km/h</b> with a standard deviation of 4 km/h. Both estimates are unbiased and their errors are independent.</p>
 <h3>Vote before calculating. Which estimate would you report?</h3>
 <div id="vote"><button>80</button> <button>82</button> <button>85</button> <button>90</button> km/h</div><p id="feedback" aria-live="polite"></p>
 <p>What would have to change for 85 to be the best answer? Keep your prediction in mind as we minimize the cost.</p><a href="#scalar">Continue →</a></section>
-<section class="slide lesson" id="scalar"><div class="badge">02 · Weighted least squares</div><h2>What makes a correction expensive?</h2><p>Write \(m=\hat x^-=80\) for the prediction and \(y=90\) for GPS. The weights use <b>variances</b> \(P^-=2^2=4\) and \(R=4^2=16\). Moving 1 km/h away from the model costs four times as much as moving the same distance away from GPS.</p>
+<section class="slide lesson" id="scalar"><div class="badge">02 · Weighted least squares</div><h2>What makes a correction expensive?</h2>
+<div class="worked"><h3>Why divide by the variance?</h3><p>Try 82 km/h. It is 2 away from 80, one model standard deviation. It is 8 away from 90, two GPS standard deviations. Squaring these distances gives a total cost of 1 + 4 = 5.</p>
+<details class="walk"><summary>Compare 85, then find the bottom of the curve</summary><p>At 85 the cost is (5/2)² + (5/4)² = 7.8125. Squaring a distance divided by 2 divides its square by 4. That explains the variance in the denominator. To find the minimum exactly, use the slope. For a small move \(h\), the change in \(t^2\) is \(2th+h^2\). Divide by \(h\) and let it approach zero to get \(2t\). At the bottom the slope is zero. A hat marks an estimate, − means before GPS and + means after GPS.</p></details></div>
+<p>Write \(m=\hat x^-=80\) for the prediction and \(y=90\) for GPS. The weights use <b>variances</b> \(P^-=2^2=4\) and \(R=4^2=16\). Moving 1 km/h away from the model costs four times as much as moving the same distance away from GPS.</p>
 \[J(x)=\underbrace{(x-m)^2/P^-}_{\text{model}}+\underbrace{(y-x)^2/R}_{\text{GPS}}\]
 <details><summary>1 · Differentiate with respect to the candidate speed</summary>
 \[J'(x)=2(x-m)/P^- -2(y-x)/R\]
@@ -276,12 +283,23 @@
 <details><summary>3 · Recover the RLS correction</summary>
 \[\hat x^+=m+\underbrace{\frac{P^-}{P^-+R}}_{K}\underbrace{(y-m)}_{\text{innovation}}\]
 <p>GPS disagrees by 10 km/h. We apply one fifth of that difference, a correction of 2 km/h. The superscripts − and + mean before and after the reading.</p></details><a href="#trust">Continue →</a></section>
-<section class="slide lesson" id="trust"><div class="badge">03 · Live cost curves</div><h2>When does GPS get more weight?</h2><p>Make the variances equal, then swap their original values. Predict where the minimum will move before each change.</p>
+<section class="slide lesson" id="trust"><div class="badge">03 · Live cost curves</div><h2>When does GPS get more weight?</h2>
+<div class="worked"><h3>What does the lowest point tell us?</h3><p>At 82 the two costs add to 5. At 80 the model costs zero, but GPS costs 100/16 = 6.25. So following the model exactly is more expensive.</p>
+<details class="walk"><summary>Predict what happens when you swap 4 and 16</summary><p>The gain is the fraction of the 10 km/h gap we use. Swapping the variances gives 16/20 = 0.8, so we move 8 km/h from 80 to 88. Try it below. The symbol σ measures spread in km/h.</p></details></div>
+<p>Make the variances equal, then swap their original values. Predict where the minimum will move before each change.</p>
 <div class="adjust"><label>Model variance <output id="pv"></output><input id="vp" type="range" min="1" max="40" value="4"></label><label>GPS variance <output id="rv"></output><input id="vr" type="range" min="1" max="40" value="16"></label><button id="restart">Reset</button></div>
 <div id="costplot" style="height:310px"></div><strong id="metrics" aria-live="polite"></strong>
 <p>As \(R\to0\), \(K\to1\). As \(R\to\infty\), \(K\to0\). For fixed \(R\), increasing \(P^-\) gives GPS more influence.</p><a href="#precision">Continue →</a></section>
 <section class="slide lesson" id="precision"><div class="badge">04 · Posterior variance</div>
 <h2>How can a noisier GPS improve our estimate?</h2>
+<div class="worked"><h3>What does an expected value mean?</h3><p>Imagine 100 runs. In 75 the error is +2 and in 25 it is −2. The average is (75 × 2 − 25 × 2)/100 = 1. If those chances are exactly 75% and 25%, the long-run average is 1 even though no single error is 1.</p>
+<details class="walk" open><summary>From averages to E, variance and independence</summary><p>The expected value weights each possible outcome by its probability. We write \(E[X]=0.75(2)+0.25(-2)=1\). A finite sample average estimates this quantity. Variance averages squared distances from the mean. Here it is \(0.75(2-1)^2+0.25(-2-1)^2=3\), whereas \(E[X^2]=4\). Only for zero mean can we use the average square directly.</p></details><details class="walk" open><summary>Try all four possible pairs of errors</summary><p>Now return to zero-mean errors. Use a simple model with equally likely errors of ±2 and independent GPS noise of ±4. Each pair has probability ½ × ½ = ¼. These are illustrative outcomes with the same variances as our sensors.</p>
+<div style="overflow:auto"><table><thead><tr><th>Model error</th><th>GPS noise</th><th>Product</th><th>Final error</th><th>Square</th></tr></thead><tbody>
+<tr><td>2</td><td>4</td><td>8</td><td>0.8</td><td>0.64</td></tr><tr><td>2</td><td>-4</td><td>-8</td><td>2.4</td><td>5.76</td></tr><tr><td>-2</td><td>4</td><td>-8</td><td>-2.4</td><td>5.76</td></tr><tr><td>-2</td><td>-4</td><td>8</td><td>-0.8</td><td>0.64</td></tr>
+</tbody></table></div>
+<p>For the first row, imagine a true speed of 80, model prediction 78 and GPS reading 84. Combining them gives 0.8 × 78 + 0.2 × 84 = 79.2. The remaining error is 80 − 79.2 = 0.8. Each row uses the same rule.</p>
+<p>The products average to (8 − 8 − 8 + 8)/4 = 0. The final squared errors average to (0.64 + 5.76 + 5.76 + 0.64)/4 = 3.2. If the signs always matched, both products would be +8. Zero average errors alone do not guarantee zero average product.</p></details></div>
+
 <p>Return to the original readings. We kept 80% of the model prediction and 20% of GPS. That gives us a speed. How much uncertainty comes with it?</p>
 \[\hat x^+=0.8(80)+0.2(90)=82\ \text{km/h}\]
 <p><b>Think of repeating the experiment at the same true speed.</b> The model and GPS errors change each time. We want the typical size of the final error across those trials. The 10 km/h gap between readings is the innovation. We still don’t know the true speed \(x\).</p>
@@ -331,7 +349,10 @@ P^+&=(1-K)^2P^-+K^2R\\
 <p>Check your understanding. If we forced equal weights, would GPS still help?</p>
 <details><summary>Reveal the equal-weight result</summary><p>Use the full formula because 0.5 is not the optimal gain here. \(P^+=0.5^2(4)+0.5^2(16)=5\). That exceeds the original 4. Giving too much weight to GPS makes our estimate less precise.</p></details></details>
 <a href="#motion">Continue to prediction →</a></section>
-<section class="slide lesson" id="motion"><div class="badge">05 · Prediction</div><h2>What changes one second later?</h2><p>Start a new example in m/s. Known acceleration \(a_k\) changes speed. Unmodeled acceleration contributes a random speed increment \(w_k\) with mean zero and variance \(Q_k\), independent of past errors.</p>
+<section class="slide lesson" id="motion"><div class="badge">05 · Prediction</div><h2>What changes one second later?</h2>
+<div class="worked"><h3>What is process noise?</h3><p>A car starts at 20 m/s. Accelerating at 2 m/s² for one second adds 2 m/s. The prediction is 22 m/s. Suppose a gust makes the actual speed either 21 or 23 with equal probability.</p>
+<details class="walk"><summary>Why add 1 to the variance?</summary><p>The unexplained increment is −1 or +1. Its mean is zero and its average square is 1. We call the increment \(w\) and its variance \(Q\). If the previous error has variance 3 and the gust is independent, the new variance is 3 + 1 = 4. The index \(k\) means now and \(k+1\) means next sample.</p></details></div>
+<p>Start a new example in m/s. Known acceleration \(a_k\) changes speed. Unmodeled acceleration contributes a random speed increment \(w_k\) with mean zero and variance \(Q_k\), independent of past errors.</p>
 \[v_{k+1}=v_k+a_k\Delta t+w_k\]
 <details><summary>1 · Predict the mean, then subtract</summary>
 \[\hat v_{k+1}^-=\hat v_k^++a_k\Delta t,\qquad \tilde v_{k+1}^-=\tilde v_k^++w_k.\]
@@ -341,14 +362,22 @@ P^+&=(1-K)^2P^-+K^2R\\
 <details><summary>2 · Check prediction, innovation and correction</summary>
 \[\begin{aligned}\hat v^-&=20+2=22,\quad P^-=3+1=4\\K&=4/(4+16)=0.2\\\hat v^+&=22+0.2(27-22)=23\\P^+&=0.8(4)=3.2.\end{aligned}\]
 <p>Carry 23 and 3.2 into the next prediction.</p></details><a href="#vector">Continue →</a></section>
-<section class="slide lesson" id="vector"><div class="badge">06 · Matrix prediction</div><h2>Can position readings correct velocity?</h2><p>Track \(x=[p,v]^\top\). GPS measures only position. With sample period \(T\), use</p>
+<section class="slide lesson" id="vector"><div class="badge">06 · Matrix prediction</div><h2>Can position readings correct velocity?</h2>
+<div class="worked"><h3>How do two numbers travel together?</h3><p>A car is at 10 m and moving at 3 m/s. After 2 s it is at 10 + 2 × 3 = 16 m, still moving at 3 m/s. Stack position above speed to make a state vector.</p>
+<details class="walk"><summary>Read the matrix one row at a time</summary><p>The first row [1, 2] gives 1 × 10 + 2 × 3 = 16. The second [0, 1] gives 0 × 10 + 1 × 3 = 3. The sensor row [1, 0] returns position alone. A transpose (ᵀ) turns a column into a row. For errors [2, 1]ᵀ the column times its row gives \(\begin{bmatrix}4&2\\2&1\end{bmatrix}\). Average each entry across zero-mean trials. The diagonal gives variances and the other entries give covariance, the average product of the two errors. Conditioning means using only information already observed.</p></details></div>
+<p>Track \(x=[p,v]^\top\). GPS measures only position. With sample period \(T\), use</p>
 \[A=\begin{bmatrix}1&T\\0&1\end{bmatrix},\quad C=\begin{bmatrix}1&0\end{bmatrix}.\]
 <p>For the general linear model \(x_{k+1}=A_kx_k+B_ku_k+w_k\), condition on measurements through \(k\). Inputs are known and fresh noise is independent with mean zero and covariance \(Q_k\). Suppress subscripts on the right.</p>
 \[\hat x_{k+1}^-=A\hat x^++Bu,\qquad \tilde x_{k+1}^-=A\tilde x^++w.\]
 <details><summary>Expand the outer product</summary>
 \[\begin{aligned}P_{k+1}^-&=E[(A\tilde x^++w)(A\tilde x^++w)^\top]\\&=AP^+A^\top+AE[\tilde x^+w^\top]\\&\quad+E[w(\tilde x^+)^\top]A^\top+Q\\&=AP^+A^\top+Q.\end{aligned}\]
 <p>Independence removes both cross terms. Dynamics can stretch or shrink uncertainty, and \(Q\) adds noise.</p></details><a href="#correction">Continue →</a></section>
-<section class="slide lesson" id="correction"><div class="badge">07 · Matrix WLS</div><h2>How large should the correction be?</h2><p>At one instant let \(m=\hat x^-\), \(P=P^-\), and \(y=Cx+v\) after subtracting any known \(Du\). Assume \(P,R\succ0\) and independent Gaussian prior error and measurement noise. The negative log posterior, up to scale and constants, is</p>
+<section class="slide lesson" id="correction"><div class="badge">07 · Matrix WLS</div><h2>How large should the correction be?</h2>
+<div class="worked"><h3>What are we trying to correct?</h3><p>Suppose the prediction is 10 m and GPS says 13 m. Their difference, the innovation, is 3 m. Try moving the estimate by 2 m. The candidate is 12 m and the remaining mismatch is 1 m.</p>
+<details class="walk"><summary>Turn the trial into a cost</summary><p>With model variance 4 and GPS variance 1, the cost is 2²/4 + 1²/1 = 2. In more dimensions the inverse covariance plays the role of division. For diagonal variances 4 and 1, the inverse has weights 1/4 and 1. Positive definite (≻ 0) means every nonzero displacement costs something. A Gaussian is a bell-shaped distribution. The prior describes belief before GPS and the posterior describes it afterward.</p></details><details class="walk"><summary>How do we differentiate two variables?</summary><p>Try \(J(a,b)=2a^2+2ab+3b^2-6a\). Hold \(b\) still and differentiate in \(a\) to get \(4a+2b-6\). Hold \(a\) still and differentiate in \(b\) to get \(2a+6b\). Stacking the slopes gives the gradient.</p>
+\[\begin{bmatrix}4a+2b-6\\2a+6b\end{bmatrix}=2\begin{bmatrix}2&1\\1&3\end{bmatrix}\begin{bmatrix}a\\b\end{bmatrix}-2\begin{bmatrix}3\\0\end{bmatrix}.\]
+<p>The Hessian collects the slopes of this gradient. Here it is twice the symmetric matrix above. A positive definite Hessian makes the surface curve upward in every direction.</p></details></div>
+<p>At one instant let \(m=\hat x^-\), \(P=P^-\), and \(y=Cx+v\) after subtracting any known \(Du\). Assume \(P,R\succ0\) and independent Gaussian prior error and measurement noise. The negative log posterior, up to scale and constants, is</p>
 \[J(x)=(x-m)^\top P^{-1}(x-m)+(y-Cx)^\top R^{-1}(y-Cx).\]
 <p>Define \(\delta=x-m\) and innovation \(e=y-Cm\). Then \(y-Cx=e-C\delta\).</p>
 <details><summary>1 · Expand the two penalties</summary>
@@ -357,7 +386,10 @@ P^+&=(1-K)^2P^-+K^2R\\
 <p>For symmetric \(M\), the gradient of \(\delta^\top M\delta\) is \(2M\delta\). Put \(M=P^{-1}+C^\top R^{-1}C\succ0\).</p>
 \[\begin{aligned}0&=2M\delta-2C^\top R^{-1}e\\M\delta&=C^\top R^{-1}e\\\delta&=M^{-1}C^\top R^{-1}e.\end{aligned}\]
 <p>The Hessian \(2M\) is positive definite, so the minimum is unique.</p></details><a href="#matrix-gain">Continue →</a></section>
-<section class="slide lesson" id="matrix-gain"><div class="badge">08 · Matrix gain</div><h2>Can we solve in measurement space?</h2><p>Move the measurement term to the right of the normal equation.</p>
+<section class="slide lesson" id="matrix-gain"><div class="badge">08 · Matrix gain</div><h2>Can we solve in measurement space?</h2>
+<div class="worked"><h3>Why solve a smaller system?</h3><p>Track position and speed but measure only position. Suppose position variance is 5, its covariance with speed is 1, and GPS variance is 5. The position disagreement has variance 5 + 5 = 10.</p>
+<details class="walk"><summary>Turn a 6 m disagreement into two corrections</summary><p>Solve 10 × z = 6 to get 0.6. Multiply the position column [5, 1]ᵀ by 0.6. We get 3 m and 0.6 m/s. One division produced two corrections. Below, \(S\) plays the role of 10 and \(PC^\top\) picks the column.</p></details></div>
+<p>Move the measurement term to the right of the normal equation.</p>
 \[P^{-1}\delta=C^\top R^{-1}(e-C\delta).\]
 <details><summary>1 · Introduce a weighted residual</summary>
 \[z=R^{-1}(e-C\delta)\quad\Rightarrow\quad\delta=PC^\top z.\]
@@ -367,7 +399,10 @@ P^+&=(1-K)^2P^-+K^2R\\
 \[\delta=PC^\top S^{-1}e,\quad K=PC^\top S^{-1}\]
 \[\boxed{\hat x^+=m+K(y-Cm)}\]
 <p>With two states and one reading, \(S\) is scalar and \(K\) has two rows. For \(C=1\) this gives our original scalar gain.</p></details><a href="#joseph">Continue →</a></section>
-<section class="slide lesson" id="joseph"><div class="badge">09 · Joseph form</div><h2>How does the correction change covariance?</h2>\[\begin{aligned}\tilde x^+&=x-m-K(Cx+v-Cm)\\&=(I-KC)\tilde x^- -Kv.\end{aligned}\]
+<section class="slide lesson" id="joseph"><div class="badge">09 · Joseph form</div><h2>How does the correction change covariance?</h2>
+<div class="worked"><h3>Which errors survive the update?</h3><p>For a gain of 0.2, a model error of 2 contributes 0.8 × 2 = 1.6. GPS noise of +4 contributes −0.2 × 4 = −0.8. The final error on this trial is 0.8.</p>
+<details class="walk"><summary>Why does a transpose appear?</summary><p>Scaling a scalar error by 0.8 scales its square by 0.8 × 0.8. For a column of errors \(a\), the square becomes an outer product. After a transformation \(F\), this gives \((Fa)(Fa)^\top=Faa^\top F^\top\). The identity matrix \(I\) leaves a vector unchanged, just as multiplying by 1 does.</p></details></div>
+\[\begin{aligned}\tilde x^+&=x-m-K(Cx+v-Cm)\\&=(I-KC)\tilde x^- -Kv.\end{aligned}\]
 <details><summary>1 · Propagate both errors</summary>
 <p>Set \(F=I-KC\). The two mixed terms vanish because \(E[\tilde x^-v^\top]=0\).</p>
 \[\begin{aligned}P^+&=E[(F\tilde x^- -Kv)(F\tilde x^- -Kv)^\top]\\&=FP^-F^\top+KRK^\top.\end{aligned}\]
@@ -375,7 +410,10 @@ P^+&=(1-K)^2P^-+K^2R\\
 <details><summary>2 · Simplify for the optimal gain</summary>
 \[\begin{aligned}P^+&=P^- -KCP^- -P^-C^\top K^\top\\&\quad+K(CP^-C^\top+R)K^\top\\&=P^- -KCP^- -P^-C^\top K^\top+KSK^\top\\&=(I-KC)P^-.\end{aligned}\]
 <p>The cancellation uses \(KS=P^-C^\top\). It need not hold for a manually chosen gain.</p></details><a href="#cross">Continue →</a></section>
-<section class="slide lesson" id="cross"><div class="badge">10 · Unmeasured speed</div><h2>Where does the velocity correction come from?</h2><p>Start with independent position and velocity errors. Set \(Q=0\) for this step. Multiply the matrices in the prediction.</p>
+<section class="slide lesson" id="cross"><div class="badge">10 · Unmeasured speed</div><h2>Where does the velocity correction come from?</h2>
+<div class="worked"><h3>Why would a position error tell us about speed?</h3><p>Imagine two cars starting at the same spot. One moves 1 m/s faster than predicted, the other 1 m/s slower. After one second the first is 1 m ahead and the second 1 m behind.</p>
+<details class="walk"><summary>Compute the covariance without matrices</summary><p>The error pairs are (+1,+1) and (−1,−1). Their average product is (1 + 1)/2 = 1. Positive covariance means a positive position error tends to accompany a positive speed error. Independent starting-position error adds spread but contributes zero average product with speed error.</p></details></div>
+<p>Start with independent position and velocity errors. Set \(Q=0\) for this step. Multiply the matrices in the prediction.</p>
 \[P^-=\begin{bmatrix}1&T\\0&1\end{bmatrix}\begin{bmatrix}\sigma_p^2&0\\0&\sigma_v^2\end{bmatrix}\begin{bmatrix}1&0\\T&1\end{bmatrix}=\begin{bmatrix}\sigma_p^2+T^2\sigma_v^2&T\sigma_v^2\\T\sigma_v^2&\sigma_v^2\end{bmatrix}.\]
 <p>A vehicle moving faster than predicted also travels farther. This creates the off-diagonal term. With \(C=[1,0]\), the gain selects the first column.</p>
 \[K=\frac{1}{P_{pp}^-+R}\begin{bmatrix}P_{pp}^-\\P_{vp}^-\end{bmatrix},\quad \hat v^+=\hat v^-+\frac{P_{vp}^-}{P_{pp}^-+R}(y-\hat p^-).\]
@@ -383,20 +421,26 @@ P^+&=(1-K)^2P^-+K^2R\\
 <details><summary>Check both corrections</summary>
 \[P^-=\begin{bmatrix}5&1\\1&1\end{bmatrix},\quad K=\begin{bmatrix}0.5\\0.1\end{bmatrix}.\]
 <p>Add 3 m to position and 0.6 m/s to speed. If the cross-covariance were zero, the speed correction would vanish.</p></details><a href="#bridge">Continue →</a></section>
-<section class="slide lesson" id="bridge"><div class="badge">11 · RLS to KF</div><h2>What does the filter remember?</h2><p>Recall the radius experiment. For a fixed parameter use \(A=I,\ B=0,\ Q=0,\ C_k=\phi_k^\top\). Prediction simply copies the last estimate and covariance.</p>
+<section class="slide lesson" id="bridge"><div class="badge">11 · RLS to KF</div><h2>What does the filter remember?</h2>
+<div class="worked"><h3>What if the wheel radius barely changes?</h3><p>Yesterday’s radius estimate was 30 cm with variance 1 cm². Today’s reading is 32 cm with variance 3 cm². Holding radius constant gives gain 1/4 and a new estimate of 30.5 cm.</p>
+<details class="walk"><summary>Allow the radius to drift</summary><p>Adding 2 cm² of process variance gives a prior variance of 3, gain 3/6 and estimate 31 cm. Recursive least squares (RLS) carries old information forward. For a direct reading the multiplier φ is 1. For speed = angular speed × radius, φ is angular speed. A random walk allows independent increments without assuming a direction.</p></details><details class="walk"><summary>What does completing the square do?</summary><p>Expand \((t-3)^2=t^2-6t+9\). Therefore \(t^2-6t+11=(t-3)^2+2\). The minimum is at 3 and the constant 2 cannot change it. The matrix proof below uses the same idea.</p></details></div>
+<p>Recall the radius experiment. For a fixed parameter use \(A=I,\ B=0,\ Q=0,\ C_k=\phi_k^\top\). Prediction simply copies the last estimate and covariance.</p>
 \[K_k=\frac{P^-\phi_k}{R_k+\phi_k^\top P^-\phi_k},\quad \hat\theta^+=\hat\theta^-+K_k(y_k-\phi_k^\top\hat\theta^-).\]
 <p>This is weighted RLS without forgetting for matching initialization. For slowly varying radius, adding \(Q>0\) models a random walk. For nonlinear measurements, the EKF replaces \(C\) with the local Jacobian and predicts the reading with the nonlinear function.</p>
 <details><summary>Why can we discard old measurements?</summary>
 <p>Complete the square in the matrix WLS cost. Set \(b=C^\top R^{-1}e\), \(M=P^{-1}+C^\top R^{-1}C\) and \(d=M^{-1}b\).</p>
 \[J=(\delta-d)^\top M(\delta-d)+e^\top R^{-1}e-b^\top d.\]
-<p>Expanding gives the original cross term because \(Md=b\). The last two terms are constant in the state. Since \(MK=C^\top R^{-1}\), \(M(I-KC)P=I\), hence \(M^{-1}=P^+\). The next step only needs the center and covariance. Linear Gaussian prediction preserves this form, so the argument repeats at every sample.</p></details>
+<p>Expanding gives the original cross term because \(Md=b\). The last two terms are constant in the state. To check the covariance identity, expand \(M(I-KC)P=MP-(MK)CP\). The first term is \(I+C^\top R^{-1}CP\) and the second is \(C^\top R^{-1}CP\), leaving \(I\). Since \(MK=C^\top R^{-1}\), \(M(I-KC)P=I\), hence \(M^{-1}=P^+\). The next step only needs the center and covariance. Linear Gaussian prediction preserves this form, so the argument repeats at every sample.</p></details>
 <p>Continue to the batch proof for the full trajectory, or jump to the <a href="#kf-algorithm">recursive algorithm</a>.</p><a href="#notation">Continue →</a></section>
 
 
     <section class="slide" id="notation">
       <div class="badge">Slide 12</div>
       <h2>Unified Notation</h2>
-      <p>The table mirrors the quick-reference frame of the LaTeX slides.</p>
+<div class="worked"><h3>Read the symbols as a timeline</h3><p>At sample 7 the predicted speed is 80. GPS reports 90. We move one fifth of the gap and get 82.</p>
+<details class="walk"><summary>Translate the story</summary><p>The sample number goes below the symbol. A hat means estimate. Thus \(\hat x_7^-=80,\ y_7=90,\ \hat x_7^+=82\). The plus sign refers to the same instant after GPS. Only the next prediction changes 7 to 8.</p></details></div>
+
+      <p>Use this reference to read the equations one symbol at a time.</p>
       <table>
         <thead>
           <tr>
@@ -448,8 +492,11 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="weighted-norms">
       <div class="badge">Slide 13</div>
       <h2>Weighted Norms &amp; Gaussians</h2>
+<div class="worked"><h3>How surprising is a miss of 4?</h3><p>For a sensor with standard deviation 2, the miss is two standard deviations. For a sensor with standard deviation 4, it is only one. Their squared scores are 4 and 1.</p>
+<details class="walk"><summary>From distance to probability density</summary><p>A Gaussian bell curve assigns a relative height of \(e^{-4/2}\approx0.135\) to the first miss and \(e^{-1/2}\approx0.607\) to the second, each compared with its own peak. For fixed noise levels, maximizing the product of independent likelihoods minimizes the sum of their squared scores because multiplying exponentials adds their exponents. A weighted squared norm is this sum expressed with a matrix.</p></details></div>
+
       <p>
-        Beamer’s “Weighted Norms and Gaussians” slide links least squares to probabilistic thinking:
+        The matrix M weights the errors. With independent errors its diagonal contains the inverse variances.
         \[
           \|\mathbf{e}\|^2_{\mathbf{M}} = \mathbf{e}^\top \mathbf{M} \mathbf{e}, \quad \mathbf{M} \succ 0.
         \]
@@ -468,6 +515,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="batch-cost">
       <div class="badge">Slide 14</div>
       <h2>Batch Cost View</h2>
+<div class="worked"><h3>Can we score a whole journey?</h3><p>At time 0 we expect position 10. Our two readings are 11 and 14. We expect to move 2 between them. Try the path 11 → 13 with all variances equal to 1.</p>
+<details class="walk"><summary>Score the path, one term at a time</summary><p>The starting penalty is (11 − 10)² = 1. Motion costs (13 − 11 − 2)² = 0. The readings cost (11 − 11)² + (14 − 13)² = 1. Total cost is 2. Two readings give one transition. That is why the motion sum ends one index earlier. The symbol Σ tells us to add the terms.</p></details></div>
+
       <p>
         Start with prior mean \(m_0\) and covariance \(P_0\) before the first measurement. With positive definite noise covariances, fit all N states together.
         \[
@@ -489,6 +539,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="batch-ls">
       <div class="badge">Slide 15</div>
       <h2>From Batch to Recursive Thinking</h2>
+<div class="worked"><h3>What can we keep from yesterday?</h3><p>A prior of 10 and a reading of 11 have equal variance 1. Try 10, 10.5 and 11. The combined costs are 1, 0.5 and 1. The lowest point is at 10.5.</p>
+<details class="walk"><summary>Compress two squares into one</summary><p>Expand \((x-10)^2+(x-11)^2=2x^2-42x+221=2(x-10.5)^2+0.5\). The constant shifts every cost equally. Keep center 10.5 and variance 1/2, the reciprocal of the coefficient 2. Stacking means writing all time steps in one long column.</p></details></div>
+
       <p>
         Stack all states into \(\mathbf{X}\) and the batch problem becomes \(\|\mathbf{F}\mathbf{X} - \mathbf{g}\|^2_{\mathbf{W}}\).
         The Kalman filter avoids ever forming \(\mathbf{F}^\top \mathbf{W} \mathbf{F}\); instead it only keeps
@@ -503,6 +556,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="one-step-cost">
       <div class="badge">Slide 16</div>
       <h2>One-Step Cost Decomposition</h2>
+<div class="worked"><h3>Why do we need two candidate states?</h3><p>Try 11 now and 13 next. Our prior is 10, the current reading is 11 and expected movement is 2. With unit variances the three penalties are 1, 0 and 0.</p>
+<details class="walk"><summary>Change just the next position</summary><p>Try 14 next instead. The motion mismatch becomes 14 − 11 − 2 = 1. Only the motion term changes. Below, ζ names today’s candidate and ξ names tomorrow’s. The known input contributes the expected movement.</p></details></div>
+
       <p>
         At time \(k\), define local copies \(\zeta \approx \mathbf{x}_k\) and \(\xi \approx \mathbf{x}_{k+1}\). The one-step
         cost from the LaTeX slide reads
@@ -521,12 +577,15 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="split-update">
       <div class="badge">Slide 17</div>
       <h2>Split into Update &amp; Prediction</h2>
+<div class="worked"><h3>Which terms belong together?</h3><p>Combine 10 and 11 first. The corrected position is 10.5 with variance 0.5. Moving forward by 2 with independent movement variance 1 gives 12.5 with variance 1.5.</p>
+<details class="walk"><summary>Why keep the whole updated curve?</summary><p>For a fixed future candidate \(b\), minimize \(2(a-10.5)^2+(b-a-2)^2\) over today’s \(a\). The slope is \(4(a-10.5)-2(b-a-2)\). Setting it to zero gives \(a=(19+b)/3\). Substituting gives \((b-12.5)^2/1.5\). Keeping only the best point would lose the 0.5 contribution.</p></details></div>
+
       <p>
-        The derivation splits the previous cost into two smaller ones:
+        First combine the information about the present, then propagate it.
       </p>
       <ul>
         <li>Update: minimize \(V^{\text{upd}}_k(\zeta)\) to blend the prior with the measurement.</li>
-        <li>Prediction: minimize \(V^{\text{pred}}_k(\zeta,\xi)\) to roll the posterior forward.</li>
+        <li>Prediction: for each fixed next state, minimize over the present state in \(V^{\text{pred}}_k(\zeta,\xi)\) to roll the posterior forward.</li>
       </ul>
       <p>
         Conceptually this is Bellman optimality for Gaussian quadratics—solve a tiny problem now, propagate its result,
@@ -537,8 +596,11 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="bell-theorem">
       <div class="badge">Slide 18</div>
       <h2>Bell's Theorem 1 (Gaussian Fusion)</h2>
+<div class="worked"><h3>What happens when two curves combine?</h3><p>One reading is 8 with variance 1. Another is 12 with variance 3. Their weights are 1 and 1/3. Normalize by their sum 4/3 to get 3/4 and 1/4.</p>
+<details class="walk"><summary>Recover center and spread</summary><p>The center is ¾ × 8 + ¼ × 12 = 9. The combined variance is 1/(4/3) = 0.75. Here \(m_1=8,\ r=12,\ C=1\). The gain is 0.75 × 1/3 = 0.25. For the algebra, expand the squares as in section 11.</p></details></div>
+
       <p>
-        The slide deck spends three frames expanding this idea. The short version:
+        The same calculation with a sensor matrix C gives
       </p>
       <div class="equation">
         \(\hat{\zeta} = \mathbf{m}_1 +
@@ -555,6 +617,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="kf-update">
       <div class="badge">Slide 19</div>
       <h2>KF Update via Bell's Theorem</h2>
+<div class="worked"><h3>What if the sensor reads twice the state?</h3><p>The predicted state is 4. A sensor doubles it and adds a known offset of 1. We expect 9. If the reading is 11, the innovation is 11 − 9 = 2.</p>
+<details class="walk"><summary>Compute the gain in the right units</summary><p>With state variance 1 and sensor variance 4, the innovation variance is 2² × 1 + 4 = 8. The gain is 1 × 2/8 = 0.25. The correction is 0.25 × 2 = 0.5. The updated state is 4.5 and its variance is (1 − 0.25 × 2) × 1 = 0.5. The offset is \(Du\).</p></details></div>
+
       <p>
         Plugging the prior and measurement definitions into Bell’s theorem yields the textbook formulas:
       </p>
@@ -576,6 +641,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="kf-prediction">
       <div class="badge">Slide 20</div>
       <h2>Bell's Theorem 2 → Prediction</h2>
+<div class="worked"><h3>Does prediction always increase uncertainty?</h3><p>Start with mean 10 and variance 4. A system halves its state and adds 3. The next mean is 8. Halving every error divides its variance by four.</p>
+<details class="walk"><summary>Add fresh uncertainty</summary><p>The transformed variance is 0.5² × 4 = 1. Independent noise of variance 1 raises that to 2, still below the original 4. A known shift changes the mean only.</p></details></div>
+
       <p>
         Linear functions of Gaussians remain Gaussian. Apply this to the dynamics:
       </p>
@@ -584,15 +652,27 @@ P^+&=(1-K)^2P^-+K^2R\\
         \mathbf{P}^-_{k+1} = \mathbf{A}_k \mathbf{P}^+_k \mathbf{A}_k^\top + \mathbf{Q}_k.\)
       </div>
       <p>
-        Mean marches through the model, covariance balloons via \(\mathbf{Q}_k\).
+        The dynamics transform uncertainty first. Independent process noise then adds its own covariance.
       </p>
     </section>
 
     <section class="slide" id="kf-algorithm">
       <div class="badge">Slide 21</div>
       <h2>Full Recursive Algorithm</h2>
+<div class="worked"><h3>Can you run a full cycle by hand?</h3><p>Start at 20 with variance 3. Add a known 2 and process variance 1. The prediction is 22 with variance 4. GPS reads 27 with variance 16.</p>
+<details class="walk"><summary>Check each number before repeating</summary><p>The innovation is 5, its variance is 20 and the gain is 4/20. Add 0.2 × 5 to 22 for 23. Keep variance 0.8 × 4 = 3.2. At the next sample start from 23 and 3.2, not the raw 27.</p></details><details class="walk"><summary>Match each number to the complete matrix loop</summary><p>Use the previous corrected pair for prediction. Here A, B and Q belong to the transition, while C, D and R belong to the new reading.</p>
+\[\begin{aligned}
+m&=A\hat x_{\rm old}^++Bu_{\rm old}&(22)\\
+P&=AP_{\rm old}^+A^\top+Q&(4)\\
+e&=y-Cm-Du&(5)\\
+S&=CPC^\top+R&(20)\\
+K&=PC^\top S^{-1}&(0.2)\\
+\hat x^+&=m+Ke&(23)\\
+P^+&=(I-KC)P&(3.2)
+\end{aligned}\]</details></div>
+
       <p>
-        The final LaTeX slide summarizes the loop:
+        Repeat these operations as each new reading arrives.
       </p>
       <ol>
         <li>Predict \((\hat{\mathbf{x}}^-_{k+1}, \mathbf{P}^-_{k+1})\).</li>
@@ -600,13 +680,16 @@ P^+&=(1-K)^2P^-+K^2R\\
         <li>Update state, then shrink covariance via \((\mathbf{I} - \mathbf{K}_{k+1}\mathbf{C}_{k+1})\).</li>
       </ol>
       <p>
-        Everything else in the KF universe—smoothers, EKFs, UKFs—is just a riff on this loop.
+        If a reading is missing, carry the prediction forward without applying a measurement correction.
       </p>
     </section>
 
     <section class="slide" id="gaussian-playground">
       <div class="badge">Slide 22</div>
       <h2>Gaussian Fusion Playground</h2>
+<div class="worked"><h3>Where should the fused peak appear?</h3><p>Suppose two independent distance estimates are 4 m and 8 m, each with standard deviation 2 m. The peak should land halfway at 6 m.</p>
+<details class="walk"><summary>Predict the new width</summary><p>Each variance is 4. The gain is 4/8 and the combined variance is 2. The new standard deviation is √2 ≈ 1.41 m. Make one curve wider below. Watch the fused peak move toward the narrower curve.</p></details></div>
+
       <p>
         Before touching time series, combine a prediction and a measurement for a car’s distance from a wall. This is
         exactly Bell’s theorem 1 in action.
@@ -634,6 +717,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="gain-playground">
       <div class="badge">Slide 23</div>
       <h2>Kalman Gain Playground (1D motion)</h2>
+<div class="worked"><h3>How fast will the tracker respond?</h3><p>Start at 10 with variance 1. A reading jumps to 16 with variance 5. If process variance is zero, gain is 1/6 and the estimate reaches 11.</p>
+<details class="walk"><summary>Try increasing process uncertainty</summary><p>With process variance 4 the prior variance becomes 5. Gain is 5/10 and the estimate reaches 13. Increase model noise below while holding sensor noise fixed. Look for faster response and more visible measurement jitter.</p></details></div>
+
       <p>
         Inspired by the introductory plots in the notebook, this chart shows a gliding object, its noisy GPS-like
         measurements, and the filtered estimate. Vary \(Q\) (model trust) and \(R\) (sensor trust).
@@ -673,6 +759,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="robot-tracker">
       <div class="badge">Slide 24</div>
       <h2>Warehouse Robot Tracker (2D)</h2>
+<div class="worked"><h3>Can you predict both coordinates?</h3><p>A robot starts at (2, 5) m and moves 3 m/s right and 1 m/s down. After 2 seconds it reaches (8, 3) m.</p>
+<details class="walk"><summary>Decode four rows</summary><p>The state order is [horizontal position, horizontal speed, vertical position, vertical speed]. Multiplying [2, 3, 5, −1]ᵀ by the motion matrix gives [8, 3, 3, −1]ᵀ. The sensor selects entries 1 and 3. In these labs F and H serve the roles of A and C.</p></details></div>
+
       <p>
         The notebook begins with a 2D tracker; here is a lightweight recreation. The robot moves with constant velocity
         plus gentle turns. Use the sliders to explore tuning \(\mathbf{Q}\) and \(\mathbf{R}\).
@@ -718,6 +807,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="model-order">
       <div class="badge">Slide 25</div>
       <h2>Model Order Designer (0th/1st/2nd)</h2>
+<div class="worked"><h3>What information does a prediction need?</h3><p>At position 10 m, moving at 3 m/s and accelerating at 2 m/s², where will you be in one second?</p>
+<details class="walk"><summary>Compare three models</summary><p>Position alone predicts 10. Including speed gives 10 + 3 = 13. Including acceleration adds half of 2 × 1², giving 14. Model order counts how many motion derivatives are carried. Compare the curves when the object changes speed.</p></details></div>
+
       <p>
         Later in the notebook we compare zero-, first-, and second-order trackers. This slide lets you toggle among those
         models for a 1D car that accelerates, coasts, then brakes.
@@ -763,8 +855,12 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="ekf-intro">
       <div class="badge">Slide 26</div>
       <h2>Enter the Extended Kalman Filter</h2>
+<div class="worked"><h3>Why can’t we use one fixed sensor multiplier?</h3><p>A sensor squares its input. Moving from 2 to 2.1 raises its output from 4 to 4.41. Moving from 5 to 5.1 raises it from 25 to 26.01. The same step gives different changes.</p>
+<details class="walk"><summary>Build a local linear model</summary><p>Expand \((2+d)^2=4+4d+d^2\). For \(d=0.1\), dropping the last term misses only 0.01. The local slope is 4. With several inputs, change one at a time and collect all slopes in a Jacobian. If the reading is 4.5, the innovation is 4.5 − 4 = 0.5. Use the actual nonlinear prediction for the reading and the local slope for uncertainty.</p></details><details class="walk"><summary>Run one nonlinear update before generalizing</summary><p>At a prediction of 2 with variance 1, use sensor variance 4 and slope 4. Innovation variance is 4² × 1 + 4 = 20. Gain is 4/20 = 0.2. The new estimate is 2 + 0.2 × 0.5 = 2.1 and variance is (1 − 0.2 × 4) × 1 = 0.2.</p><p>For independent additive noise, evaluate the motion Jacobian F at the last corrected state and the sensor Jacobian H at the prediction.</p>
+\[\begin{aligned}m&=f(\hat x^+_{\rm old},u),& P&=FP^+_{\rm old}F^\top+Q\\e&=y-h(m),&S&=HPH^\top+R\\K&=PH^\top S^{-1},&\hat x^+&=m+Ke\\P^+&=(I-KH)P.\end{aligned}\]</details></div>
+
       <p>
-        Chapter 11 in the notebook introduces the EKF. The recipe: linearize the nonlinear model at the current estimate,
+        The extended Kalman filter (EKF) uses this procedure. Linearize the nonlinear model at the current estimate,
         then apply the linear Kalman filter equations to that local approximation. Two Jacobians appear:
       </p>
       <ul>
@@ -780,6 +876,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="linearization">
       <div class="badge">Slide 27</div>
       <h2>Linearization Playground</h2>
+<div class="worked"><h3>How far can we trust the straight line?</h3><p>At 2 the curve below has height 0. At 2.1 it has height 0.21. A straight line of slope 2 predicts 0.20.</p>
+<details class="walk"><summary>Find the discarded term</summary><p>Expand \((2+d)^2-2(2+d)=2d+d^2\). Omitting the square gives an error of 0.01 at a step of 0.1 but 1 at a step of 1. Move the tangent point and compare near and far predictions.</p></details></div>
+
       <p>
         The EKF linearizes nonlinear functions. Drag the operating point \(x\) to watch the tangent line track the curve
         \(f(x) = x^2 - 2x\), mimicking the figure from <em>Extended Kalman Filters</em>.
@@ -814,6 +913,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="radar-ekf-states">
       <div class="badge">Slide 28</div>
       <h2>Radar EKF - Part 1: States</h2>
+<div class="worked"><h3>What does radar actually see?</h3><p>A plane is 3 km horizontally from the radar and 4 km above it. The direct distance is √(9 + 16) = 5 km. Swapping 3 and 4 gives the same reading.</p>
+<details class="walk"><summary>Can one reading determine all three states?</summary><p>No. A single range leaves multiple possible positions and says nothing directly about speed. At 0.1 km/s horizontal speed, ten seconds later the first position becomes (4, 4), with range √32 ≈ 5.66 km. Motion connects consecutive readings.</p></details></div>
+
       <p>
         A ground radar tracks an aircraft with state \(\mathbf{x} = [x, \dot{x}, h]^\top\). The radar measures only slant range.
       </p>
@@ -852,6 +954,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="radar-ekf-measurements">
       <div class="badge">Slide 29</div>
       <h2>Radar EKF - Part 2: Measurements</h2>
+<div class="worked"><h3>How sensitive is range to each coordinate?</h3><p>At horizontal distance 3 and height 4 the range is 5. Moving horizontally by 0.1 changes it to √25.61 ≈ 5.061. The change is about 0.6 times the step.</p>
+<details class="walk"><summary>Derive the slopes and the noise matrix</summary><p>Differentiate \(r^2=x^2+h^2\) with height fixed. Then \(2r\,dr=2x\,dx\), giving slope \(x/r=0.6\). Height gives \(h/r=0.8\). Speed contributes zero directly, so the row is [0.6, 0, 0.8]. A constant acceleration error of 1 over 2 s adds 2 to position and 2 to speed. In general its multiplier column is \(g=[\Delta t^2/2,\Delta t,0]^\top\). Multiplying \(g g^\top\) by acceleration variance gives the matrix below.</p></details></div>
+
       <p>
         <strong>Linear Process Model with Nonlinear Measurements:</strong>
       </p>
@@ -868,6 +973,9 @@ P^+&=(1-K)^2P^-+K^2R\\
     <section class="slide" id="robot-ekf">
       <div class="badge">Slide 30</div>
       <h2>Nonlinear Robot EKF (Range + Bearing)</h2>
+<div class="worked"><h3>How does heading affect the next position?</h3><p>Drive 2 m east from (3, 4). The new point is (5, 4). Drive north instead and it is (3, 6). Heading decides how much distance goes into each coordinate.</p>
+<details class="walk"><summary>Connect steering, range and bearing</summary><p>At heading zero, cosine is 1 and sine is 0. A small turn of 0.1 radians shifts about 2 × 0.1 = 0.2 m into the sideways direction over the next 2 m. This sensitivity gives the heading column of the motion Jacobian. At (3, 4) range is 5 and bearing is the angle from the horizontal, about 53.1°. A reading of −179° against a prediction of 179° differs by +2° after wrapping.</p></details></div>
+
       <p>
         The notebook’s second EKF example tracks a wheeled robot with steering inputs while a radar at the origin reports
         noisy range/bearing. Tune the noise terms to see the EKF follow curved motion.
