@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kalman Filter Interactive Slides</title>
+  <title>Estimation from First Principles · From Least Squares to Kalman Filtering</title>
   <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
   <style>
@@ -224,17 +224,26 @@
     }
   main,.slide,.lesson>*{min-width:0} .lesson details{border-left:3px solid #639ffb;background:#101722;padding:1rem;line-height:1.65}.lesson summary,.lesson button{cursor:pointer;color:#a6ceff;font-weight:600}.lesson button{background:#152238;border:1px solid #5384c4;padding:.7rem 1rem;border-radius:8px;font-size:1rem}.lesson a{color:#86c2ff}.adjust{display:flex;flex-wrap:wrap;gap:1rem;align-items:center}.adjust label{flex:1;min-width:145px}.adjust input{display:block;width:100%}mjx-container[display=true]{overflow-x:auto;overflow-y:hidden;padding:.45em 0;max-width:100%}@media(max-width:1024px){nav{max-height:18vh}body{grid-template-rows:auto minmax(0,1fr)}}
 .worked{border-left:3px solid #53d8ac;background:#0b191e;padding:1rem 1.25rem;line-height:1.55;min-width:0}.worked h3{margin:0;color:#7ce6c5;font-size:1.18rem}.worked p{margin:.65rem 0}.slide .worked details.walk{margin-top:.7rem;background:#111f2e;border-left:2px solid #649ee9;padding:.8rem 1rem}.walk summary{color:#b4d7ff;font-weight:600;cursor:pointer}.worked td{font-variant-numeric:tabular-nums}.slide{height:auto;overflow:visible}
-</style>
+.opt-control{background:#101923;padding:1rem;border-radius:8px}.opt-control input{display:block;width:100%;margin:1rem 0}.opt-control output{display:block;color:#78edc6;font-weight:600;min-height:1.6em}.opt-chart{height:clamp(240px,36vh,380px)}#surface .opt-chart{height:400px} </style>
 </head>
 <body>
   <nav>
-    <h1>📚 Kalman Filter</h1>
+    <h1>From Least Squares to Kalman Filtering</h1>
     <ul><li><a class="nav-link" href="#speed">01 · Vehicle speed</a></li>
+<li><a class="nav-link" href="#radius">01A · Choosing an estimate</a></li>
+<li><a class="nav-link" href="#residuals">01B · Cancellation</a></li>
+<li><a class="nav-link" href="#cost">01C · Cost functions</a></li>
+<li><a class="nav-link" href="#minimum">01D · Finding the minimum</a></li>
+<li><a class="nav-link" href="#slope">01E · Slope and derivatives</a></li>
+<li><a class="nav-link" href="#mean-proof">01F · Why the mean wins</a></li>
+<li><a class="nav-link" href="#weights">01G · Unequal reliability</a></li>
 <li><a class="nav-link" href="#scalar">02 · Weighted least squares</a></li>
 <li><a class="nav-link" href="#trust">03 · Live cost curves</a></li>
 <li><a class="nav-link" href="#precision">04 · Posterior variance</a></li>
+<li><a class="nav-link" href="#gain-opt">04B · Optimize the gain</a></li>
 <li><a class="nav-link" href="#motion">05 · Prediction</a></li>
 <li><a class="nav-link" href="#vector">06 · Matrix prediction</a></li>
+<li><a class="nav-link" href="#surface">07A · Two variables</a></li>
 <li><a class="nav-link" href="#correction">07 · Matrix WLS</a></li>
 <li><a class="nav-link" href="#matrix-gain">08 · Matrix gain</a></li>
 <li><a class="nav-link" href="#joseph">09 · Joseph form</a></li>
@@ -269,7 +278,52 @@
 <p>The model predicts <b style="color:#76afff">80 km/h</b> with a standard deviation of 2 km/h. GPS reports <b style="color:#ffb464">90 km/h</b> with a standard deviation of 4 km/h. Both estimates are unbiased and their errors are independent.</p>
 <h3>Vote before calculating. Which estimate would you report?</h3>
 <div id="vote"><button>80</button> <button>82</button> <button>85</button> <button>90</button> km/h</div><p id="feedback" aria-live="polite"></p>
-<p>What would have to change for 85 to be the best answer? Keep your prediction in mind as we minimize the cost.</p><a href="#scalar">Continue →</a></section>
+<p>What would have to change for 85 to be the best answer? Keep your prediction in mind. First, use the phone experiment to decide what makes one estimate better than another.</p><a href="#radius">Continue →</a></section>
+<section class="slide lesson" id="radius"><div class="badge">01A · Choosing an estimate</div><h2>What makes one radius better than another?</h2>
+<p>Imagine three direct readings of the distance from the rotation axis to your phone. They are 16, 17 and 18 cm. These are illustrative readings for a fixed radius. Before calculating, choose a value you would defend.</p>
+<div class="opt-control" data-key="radius"><label>Trial radius (cm)<input type="range" min="14" max="20" step="0.1" value="15"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<p>A <b>candidate</b> is a value we are testing. A <b>residual</b> is a reading minus the value this candidate predicts. At 15 cm the first residual is 16 − 15 = +1 cm. Move the slider. Can you make all three residuals zero?</p>
+<details><summary>What can we actually measure?</summary><p>The true radius is unknown. We can calculate disagreement with each reading, even though we cannot calculate the error relative to the truth. We need a rule for comparing those disagreements.</p></details><a href="#residuals">Continue →</a></section>
+<section class="slide lesson" id="residuals"><div class="badge">01B · Cancellation</div><h2>Could a perfect score hide a bad fit?</h2>
+<p>Try 17 cm. The residuals are −1, 0 and +1 cm. Their sum is zero. Now spread the readings farther apart while keeping their center fixed.</p>
+<div class="opt-control" data-key="residuals"><label>Distance of outer readings from 17 (cm)<input type="range" min="0" max="5" step="1" value="1"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<p>At a spread of 5 cm, the readings are 12, 17 and 22. The signed sum still vanishes. The bars show direction, and their lengths show the sizes of the misses.</p>
+<details><summary>Why is minimizing the signed sum even worse?</summary><p>At 18 cm the sum is −3. At 19 it is −6. A smaller signed sum would keep rewarding larger guesses. Taking absolute values or squares stops opposite signs from hiding disagreement.</p></details><a href="#cost">Continue →</a></section>
+<section class="slide lesson" id="cost"><div class="badge">01C · Cost functions</div><h2>How should we score a candidate?</h2>
+<p>For the original readings, try 15 cm. Adding absolute misses gives 1 + 2 + 3 = 6 cm. Adding squared misses gives 1 + 4 + 9 = 14 cm². A <b>cost function</b> gives each candidate one score. We prefer a smaller score under the chosen rule.</p>
+<div class="opt-control" data-key="cost"><label>Trial radius (cm)<input type="range" min="14" max="30" step="0.1" value="17"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<label><input type="checkbox" id="oddReading"> Add a fourth reading of 49 cm</label>
+<details><summary>Compare the winners when 49 is included</summary><p>Try 17.5 and 25. Between 17 and 18, moving right increases two absolute distances and decreases two by the same amount. Every point in that interval minimizes absolute cost. Squaring gives the large miss much more influence, moving the winner to 25. Compare candidates within each rule because the units differ.</p></details>
+<p>Write \(r\) for the candidate, \(y_i\) for reading number \(i\) and \(N\) for the count. The symbol Σ means add all the terms.</p>
+\[J_1(r)=\sum_{i=1}^N |y_i-r|,\qquad J_2(r)=\sum_{i=1}^N(y_i-r)^2.\]<a href="#minimum">Continue →</a></section>
+<section class="slide lesson" id="minimum"><div class="badge">01D · Finding the minimum</div><h2>Which number is the answer, 17 or 2?</h2>
+<p>Return to 16, 17 and 18. At radius 16 the squared cost is 0 + 1 + 4 = 5. At 17 it is 1 + 0 + 1 = 2. At 18 it returns to 5. Move the dot to the bottom.</p>
+<div class="opt-control" data-key="minimum"><label>Trial radius (cm)<input type="range" min="14" max="20" step="0.1" value="16"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<p><b>Optimization</b> means finding the best choice according to a rule. Here we minimize the cost. Read the horizontal coordinate for the radius and the vertical coordinate for its score.</p>
+\[\underbrace{\arg\min_r J_2(r)}_{\text{winning radius}}=17\text{ cm},\qquad \underbrace{\min_r J_2(r)}_{\text{lowest cost}}=2\text{ cm}^2.\]<a href="#slope">Continue →</a></section>
+<section class="slide lesson" id="slope"><div class="badge">01E · Slope and derivatives</div><h2>Can we find the bottom without trying every radius?</h2>
+<p>Going from 16 to 16.1 lowers the cost from 5 to 4.43. The average slope is (4.43 − 5)/0.1 = −5.7. Shrink the step toward zero to get the local slope, called the derivative. The orange tangent shows that slope.</p>
+<div class="opt-control" data-key="slope"><label>Tangent point (cm)<input type="range" min="14" max="20" step="0.1" value="16"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<details><summary>1 · Calculate the slope of one square</summary><p>For the first reading, moving the candidate by \(h\) changes the residual from \(16-r\) to \(16-r-h\). Subtract the old square and divide by the step.</p>
+\[\frac{(16-r-h)^2-(16-r)^2}{h}=-2(16-r)+h.\]
+<p>As the step tends to zero this becomes \(-2(16-r)\). Apply the same rule to the other two readings.</p></details>
+<details><summary>2 · Find the stationary point and check it</summary>
+\[\begin{aligned}J_2'(r)&=-2(16-r)-2(17-r)-2(18-r)\\&=6r-102.\\0&=6r-102\quad\Rightarrow\quad r=17.\end{aligned}\]
+<p>The slope goes from negative to positive. Its own rate of change, the second derivative, is 6 everywhere. The curve bends upward, so the stationary point is the unique minimum.</p></details><a href="#mean-proof">Continue →</a></section>
+<section class="slide lesson" id="mean-proof"><div class="badge">01F · Why the mean wins</div><h2>Was 17 a coincidence?</h2>
+<p>Add a fourth reading of 21. The total is 72. At 18 the four residuals are −2, −1, 0 and +3. They balance, so the slope is zero. Notice how the signed sum reappears as a test for the minimum of the <em>squared</em> cost.</p>
+<details><summary>1 · Replace the four readings by any positive number N</summary>
+\[\begin{aligned}J(r)&=\sum_{i=1}^N(y_i-r)^2\\J'(r)&=-2\sum_{i=1}^N(y_i-r)\\0&=\sum_{i=1}^Ny_i-\sum_{i=1}^Nr\\&=\sum_{i=1}^Ny_i-Nr.\end{aligned}\]
+<p>The same candidate appears N times. Divide by N to get \(\hat r=\frac1N\sum_{i=1}^Ny_i\). Since \(J''=2N>0\), this is the unique minimum.</p></details>
+<details><summary>2 · What changes in the rotating phone experiment?</summary><p>Direct readings give a mean. If a sensor instead predicts \(y_i=\phi_i r\), doubling the multiplier doubles the predicted response. For example, multipliers 1 and 2 and readings 16 and 36 imply radii 16 and 18. Their squared measurement cost is \((16-r)^2+4(18-r)^2\).</p>
+\[0=-2\sum_i\phi_i(y_i-\phi_i r)\quad\Rightarrow\quad\hat r=\frac{\sum_i\phi_i y_i}{\sum_i\phi_i^2}.\]
+<p>Here the result is 88/5 = 17.6 cm. At least one multiplier must be nonzero.</p></details><a href="#weights">Continue →</a></section>
+<section class="slide lesson" id="weights"><div class="badge">01G · Unequal reliability</div><h2>Should we still split the difference?</h2>
+<p>Return to the speed vote. With equally precise sources, 80 and 90 give 85 km/h. Keep model standard deviation at 2 km/h and change the GPS spread from 2 to 4. Which source should influence the estimate more?</p>
+<div class="opt-control" data-key="weights"><label>GPS standard deviation (km/h)<input type="range" min="1" max="8" step="0.5" value="2"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<p>At GPS spread 4, try 82. The model miss is one standard deviation and the GPS miss is two. The score is 1² + 2² = 5. At 85 it is 2.5² + 1.25² = 7.8125.</p>
+\[J(x)=\left(\frac{x-80}{2}\right)^2+\left(\frac{90-x}{4}\right)^2.\]
+<p>Dividing each miss by its typical size before squaring gives inverse-variance weights. Next we will solve for the winning speed algebraically.</p><a href="#scalar">Continue →</a></section>
 <section class="slide lesson" id="scalar"><div class="badge">02 · Weighted least squares</div><h2>What makes a correction expensive?</h2>
 <div class="worked"><h3>Why divide by the variance?</h3><p>Try 82 km/h. It is 2 away from 80, one model standard deviation. It is 8 away from 90, two GPS standard deviations. Squaring these distances gives a total cost of 1 + 4 = 5.</p>
 <details class="walk"><summary>Compare 85, then find the bottom of the curve</summary><p>At 85 the cost is (5/2)² + (5/4)² = 7.8125. Squaring a distance divided by 2 divides its square by 4. That explains the variance in the denominator. To find the minimum exactly, use the slope. For a small move \(h\), the change in \(t^2\) is \(2th+h^2\). Divide by \(h\) and let it approach zero to get \(2t\). At the bottom the slope is zero. A hat marks an estimate, − means before GPS and + means after GPS.</p></details></div>
@@ -348,7 +402,14 @@ P^+&=(1-K)^2P^-+K^2R\\
 \end{aligned}\]
 <p>Check your understanding. If we forced equal weights, would GPS still help?</p>
 <details><summary>Reveal the equal-weight result</summary><p>Use the full formula because 0.5 is not the optimal gain here. \(P^+=0.5^2(4)+0.5^2(16)=5\). That exceeds the original 4. Giving too much weight to GPS makes our estimate less precise.</p></details></details>
-<a href="#motion">Continue to prediction →</a></section>
+<a href="#gain-opt">Continue →</a></section>
+<section class="slide lesson" id="gain-opt"><div class="badge">04B · Optimize the gain</div><h2>Can we choose the gain before GPS reports a speed?</h2>
+<p>Keeping only the model gives variance 4. Taking only GPS gives 16. Equal weights give 0.25 × 4 + 0.25 × 16 = 5. Try to beat the model. This time the horizontal axis is the fraction of the innovation we apply.</p>
+<div class="opt-control" data-key="gain-opt"><label>Gain K<input type="range" min="0" max="1" step="0.01" value="0.5"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<details><summary>1 · Minimize the expected squared error</summary><p>For independent unbiased errors, section 04 gave the variance for any fixed gain. Expand it first.</p>
+\[\begin{aligned}J(K)&=(1-K)^2P^-+K^2R\\&=P^- -2KP^-+K^2(P^-+R)\\J'(K)&=-2P^-+2K(P^-+R).\end{aligned}\]
+<p>Set the slope to zero and divide by 2. Then \(K(P^-+R)=P^-\), giving \(K=P^-/(P^-+R)=4/20=0.2\). The second derivative \(2(P^-+R)>0\) confirms the minimum.</p></details>
+<details><summary>2 · Why did two questions give the same gain?</summary><p>Section 02 chose a speed for a particular reading. Here we choose the best fixed linear weight across repeated trials. Both give 0.2 under these assumptions. The minimum variance is 3.2 (km/h)². With a 90 km/h reading the corrected speed is 82 km/h.</p></details><a href="#motion">Continue →</a></section>
 <section class="slide lesson" id="motion"><div class="badge">05 · Prediction</div><h2>What changes one second later?</h2>
 <div class="worked"><h3>What is process noise?</h3><p>A car starts at 20 m/s. Accelerating at 2 m/s² for one second adds 2 m/s. The prediction is 22 m/s. Suppose a gust makes the actual speed either 21 or 23 with equal probability.</p>
 <details class="walk"><summary>Why add 1 to the variance?</summary><p>The unexplained increment is −1 or +1. Its mean is zero and its average square is 1. We call the increment \(w\) and its variance \(Q\). If the previous error has variance 3 and the gust is independent, the new variance is 3 + 1 = 4. The index \(k\) means now and \(k+1\) means next sample.</p></details></div>
@@ -371,7 +432,15 @@ P^+&=(1-K)^2P^-+K^2R\\
 \[\hat x_{k+1}^-=A\hat x^++Bu,\qquad \tilde x_{k+1}^-=A\tilde x^++w.\]
 <details><summary>Expand the outer product</summary>
 \[\begin{aligned}P_{k+1}^-&=E[(A\tilde x^++w)(A\tilde x^++w)^\top]\\&=AP^+A^\top+AE[\tilde x^+w^\top]\\&\quad+E[w(\tilde x^+)^\top]A^\top+Q\\&=AP^+A^\top+Q.\end{aligned}\]
-<p>Independence removes both cross terms. Dynamics can stretch or shrink uncertainty, and \(Q\) adds noise.</p></details><a href="#correction">Continue →</a></section>
+<p>Independence removes both cross terms. Dynamics can stretch or shrink uncertainty, and \(Q\) adds noise.</p></details><a href="#surface">Continue →</a></section>
+<section class="slide lesson" id="surface"><div class="badge">07A · Two variables</div><h2>What if both position and speed can change?</h2>
+<p>Start at 10 m and 3 m/s. One second later GPS reports 16 m. A correction of 1 m to position and 2 m/s to speed exactly explains the reading. But changing both estimates has a cost. Assume independent unit variances in the stated units.</p>
+<div class="opt-control" data-key="surface"><label>Position correction a (m)<input type="range" min="-1" max="3" step="0.1" value="1"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
+<label>Speed correction b (m/s) <input id="secondAxis" type="range" min="-1" max="3" step="0.1" value="2"></label>
+<p>After one second the unexplained distance is 3 − a − b. The height is \(J=a^2+b^2+(3-a-b)^2\). Rotate the surface and try to find its lowest point.</p>
+<details><summary>Take one slope at a time</summary><p>Hold b fixed while moving a, then reverse roles. The two slopes together form the gradient.</p>
+\[\begin{aligned}0&=2a-2(3-a-b)\Rightarrow 2a+b=3\\0&=2b-2(3-a-b)\Rightarrow a+2b=3.\end{aligned}\]
+<p>Subtract to get a = b. Substitute to get 3a = 3. Both corrections are 1 and the cost is 3. Writing \(a=1+u,\ b=1+v\) gives \(J=3+u^2+v^2+(u+v)^2\), so no other choice does better.</p></details><a href="#correction">Continue →</a></section>
 <section class="slide lesson" id="correction"><div class="badge">07 · Matrix WLS</div><h2>How large should the correction be?</h2>
 <div class="worked"><h3>What are we trying to correct?</h3><p>Suppose the prediction is 10 m and GPS says 13 m. Their difference, the innovation, is 3 m. Try moving the estimate by 2 m. The candidate is 12 m and the remaining mismatch is 1 m.</p>
 <details class="walk"><summary>Turn the trial into a cost</summary><p>With model variance 4 and GPS variance 1, the cost is 2²/4 + 1²/1 = 2. In more dimensions the inverse covariance plays the role of division. For diagonal variances 4 and 1, the inverse has weights 1/4 and 1. Positive definite (≻ 0) means every nonzero displacement costs something. A Gaussian is a bell-shaped distribution. The prior describes belief before GPS and the posterior describes it afterward.</p></details><details class="walk"><summary>How do we differentiate two variables?</summary><p>Try \(J(a,b)=2a^2+2ab+3b^2-6a\). Hold \(b\) still and differentiate in \(a\) to get \(4a+2b-6\). Hold \(a\) still and differentiate in \(b\) to get \(2a+6b\). Stacking the slopes gives the gradient.</p>
@@ -427,6 +496,9 @@ P^+&=(1-K)^2P^-+K^2R\\
 <p>Recall the radius experiment. For a fixed parameter use \(A=I,\ B=0,\ Q=0,\ C_k=\phi_k^\top\). Prediction simply copies the last estimate and covariance.</p>
 \[K_k=\frac{P^-\phi_k}{R_k+\phi_k^\top P^-\phi_k},\quad \hat\theta^+=\hat\theta^-+K_k(y_k-\phi_k^\top\hat\theta^-).\]
 <p>This is weighted RLS without forgetting for matching initialization. For slowly varying radius, adding \(Q>0\) models a random walk. For nonlinear measurements, the EKF replaces \(C\) with the local Jacobian and predicts the reading with the nonlinear function.</p>
+<details><summary>Why does forgetting help when the phone moves?</summary><p>Suppose direct radius readings change from 17 to 7 cm. Equal weights give 12 cm. Weighting the earlier reading by 0.25 gives (0.25 × 17 + 7)/1.25 = 9 cm. This illustration uses a large discount to make the effect visible.</p>
+\[J_k(\theta)=\sum_{i=1}^k\lambda^{k-i}(y_i-\phi_i^\top\theta)^2,\quad 0&lt;\lambda\le1.\]
+<p>The newest residual has weight 1. One sample earlier it is λ, then λ². Ordinary RLS with λ = 1 saves computation while retaining the accumulated objective. Forgetting changes the objective. Process noise in the Kalman filter instead describes uncertainty in how the state evolves.</p></details>
 <details><summary>Why can we discard old measurements?</summary>
 <p>Complete the square in the matrix WLS cost. Set \(b=C^\top R^{-1}e\), \(M=P^{-1}+C^\top R^{-1}C\) and \(d=M^{-1}b\).</p>
 \[J=(\delta-d)^\top M(\delta-d)+e^\top R^{-1}e-b^\top d.\]
@@ -2254,5 +2326,41 @@ Plotly.react('costplot',[{x,y:a,name:'Model',line:{color:'#76afff'}},{x,y:b,name
 }
 el('vp').oninput=el('vr').oninput=draw;
 el('restart').onclick=()=>{el('vp').value=4;el('vr').value=16;draw()};draw()
+})();</script><script>(()=>{
+const el=id=>document.getElementById(id),grid=(a,b,n=100)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n),fmt=x=>Number(x.toFixed(4)),sum=a=>a.reduce((s,v)=>s+v,0);
+const hasGL=!!window.WebGLRenderingContext&&!!document.createElement('canvas').getContext('webgl');
+for(const control of document.querySelectorAll('.opt-control')){
+const id=control.dataset.key,input=control.querySelector('input'),panel=control.closest('section'),out=control.querySelector('output'),plot=control.querySelector('.opt-chart');
+function draw(){
+const t=+input.value,err=[16-t,17-t,18-t],sq=x=>3*(x-17)**2+2;
+let data=[],xlabel='Candidate radius (cm)',ylabel='Squared cost (cm²)',note='',extra={};
+function line(x,f,name,color='#75b5ff'){data.push({x,y:x.map(f),name,mode:'lines',line:{color,width:3}})}
+function dot(x,y){data.push({x:[x],y:[y],mode:'markers',name:'Trial',marker:{size:11,color:'#50edb0'}})}
+if(id==='radius'||id==='residuals'){
+let e=id==='radius'?err:[-t,0,t];data=[{type:'bar',x:['First','Second','Third'],y:e,marker:{color:e.map(v=>v<0?'#ffb363':'#75b5ff')}}];xlabel='Reading';ylabel='Residual (cm)';extra.yaxis={range:[-5.5,5.5],zerolinecolor:'#fff'};note='Residuals (cm)   '+e.map(fmt).join(', ')+'   ·   Sum = '+fmt(sum(e))+' cm';
+}else if(id==='cost'){
+if(el('oddReading').checked)err.push(49-t);
+data=[{type:'bar',x:err.map((v,i)=>'Reading '+(i+1)),y:err.map(v=>v*v),marker:{color:'#75b5ff'}}];xlabel='';ylabel='Squared miss (cm²)';note='Absolute cost = '+fmt(sum(err.map(Math.abs)))+' cm   ·   Squared cost = '+fmt(sum(err.map(v=>v*v)))+' cm²';
+}else if(id==='minimum'||id==='slope'){
+line(grid(14,20),sq,'Cost');if(id==='slope'){line(grid(14,20),x=>sq(t)+6*(t-17)*(x-t),'Tangent','#ffb363');extra.yaxis={range:[-5,32]}}
+dot(t,sq(t));note='Cost = '+fmt(sq(t))+' cm²'+(id==='slope'?'   ·   Slope = '+fmt(6*(t-17)):'');
+}else if(id==='weights'){
+const f=x=>((x-80)/2)**2+((90-x)/t)**2,m=80+40/(4+t*t);
+line(grid(79,91),f,'Weighted cost');dot(m,f(m));xlabel='Speed (km/h)';ylabel='Weighted cost';note='Best speed = '+fmt(m)+' km/h';
+}else if(id==='gain-opt'){
+let f=k=>4*(1-k)**2+16*k*k;line(grid(0,1),f,'Variance');dot(t,f(t));xlabel='Gain K';ylabel='Variance (km/h)²';note='Variance = '+fmt(f(t))+' (km/h)²   ·   Standard deviation = '+fmt(Math.sqrt(f(t)))+' km/h';
+}else{
+const b=+el('secondAxis').value,x=grid(-1,3,36),f=(a,b)=>a*a+b*b+(3-a-b)**2,z=x.map(j=>x.map(i=>f(i,j)));
+const webgl=hasGL;
+data=[{type:webgl?'surface':'contour',x,y:x,z,colorscale:'Viridis',showscale:false},{type:webgl?'scatter3d':'scatter',mode:'markers',x:[t],y:[b],z:[f(t,b)],marker:{size:8,color:'#ff9944'}}];
+xlabel='a (m)';ylabel='b (m/s)';extra.scene={xaxis:{title:xlabel},yaxis:{title:ylabel},zaxis:{title:'Cost'}};note='b = '+b+' m/s   ·   Cost = '+fmt(f(t,b));if(!webgl)note+='   ·   Contour view';
+}
+out.textContent=t+'   ·   '+note;
+if(window.Plotly)Plotly.react(plot,data,{paper_bgcolor:'#101923',plot_bgcolor:'#101923',font:{color:'#f0f5ff'},margin:{l:65,r:18,t:12,b:48},showlegend:false,uirevision:id,xaxis:{title:xlabel,gridcolor:'#29394d'},yaxis:{title:ylabel,gridcolor:'#29394d',...extra.yaxis},scene:extra.scene},{responsive:true,displayModeBar:false,scrollZoom:false});
+}
+let ready=false;function start(){if(!ready){ready=true;draw()}}
+panel.querySelectorAll('input').forEach(node=>node.addEventListener('input',()=>{ready=true;draw()}));
+if('IntersectionObserver' in window){const obs=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){start();obs.disconnect()}});obs.observe(control)}else start();
+}
 })();</script></body>
 </html>
