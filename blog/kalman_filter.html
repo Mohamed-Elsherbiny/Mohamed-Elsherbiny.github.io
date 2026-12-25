@@ -437,7 +437,7 @@ P^+&=(1-K)^2P^-+K^2R\\
 <p>Start at 10 m and 3 m/s. One second later GPS reports 16 m. A correction of 1 m to position and 2 m/s to speed exactly explains the reading. But changing both estimates has a cost. Assume independent unit variances in the stated units.</p>
 <div class="opt-control" data-key="surface"><label>Position correction a (m)<input type="range" min="-1" max="3" step="0.1" value="1"></label><output aria-live="polite"></output><div class="opt-chart"></div></div>
 <label>Speed correction b (m/s) <input id="secondAxis" type="range" min="-1" max="3" step="0.1" value="2"></label>
-<p>After one second the unexplained distance is 3 − a − b. The height is \(J=a^2+b^2+(3-a-b)^2\). Rotate the surface and try to find its lowest point.</p>
+<p>After one second the unexplained distance is 3 − a − b. The height is \(J=a^2+b^2+(3-a-b)^2\). Use the sliders to find the lowest point. Drag to rotate the 3D surface. In contour view, follow the rings toward the center.</p>
 <details><summary>Take one slope at a time</summary><p>Hold b fixed while moving a, then reverse roles. The two slopes together form the gradient.</p>
 \[\begin{aligned}0&=2a-2(3-a-b)\Rightarrow 2a+b=3\\0&=2b-2(3-a-b)\Rightarrow a+2b=3.\end{aligned}\]
 <p>Subtract to get a = b. Substitute to get 3a = 3. Both corrections are 1 and the cost is 3. Writing \(a=1+u,\ b=1+v\) gives \(J=3+u^2+v^2+(u+v)^2\), so no other choice does better.</p></details><a href="#correction">Continue →</a></section>
@@ -2328,7 +2328,7 @@ el('vp').oninput=el('vr').oninput=draw;
 el('restart').onclick=()=>{el('vp').value=4;el('vr').value=16;draw()};draw()
 })();</script><script>(()=>{
 const el=id=>document.getElementById(id),grid=(a,b,n=100)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n),fmt=x=>Number(x.toFixed(4)),sum=a=>a.reduce((s,v)=>s+v,0);
-const hasGL=!!window.WebGLRenderingContext&&!!document.createElement('canvas').getContext('webgl');
+const hasGL=!!window.WebGLRenderingContext && !!document.createElement('canvas').getContext('webgl');
 for(const control of document.querySelectorAll('.opt-control')){
 const id=control.dataset.key,input=control.querySelector('input'),panel=control.closest('section'),out=control.querySelector('output'),plot=control.querySelector('.opt-chart');
 function draw(){
@@ -2353,10 +2353,10 @@ let f=k=>4*(1-k)**2+16*k*k;line(grid(0,1),f,'Variance');dot(t,f(t));xlabel='Gain
 const b=+el('secondAxis').value,x=grid(-1,3,36),f=(a,b)=>a*a+b*b+(3-a-b)**2,z=x.map(j=>x.map(i=>f(i,j)));
 const webgl=hasGL;
 data=[{type:webgl?'surface':'contour',x,y:x,z,colorscale:'Viridis',showscale:false},{type:webgl?'scatter3d':'scatter',mode:'markers',x:[t],y:[b],z:[f(t,b)],marker:{size:8,color:'#ff9944'}}];
-xlabel='a (m)';ylabel='b (m/s)';extra.scene={xaxis:{title:xlabel},yaxis:{title:ylabel},zaxis:{title:'Cost'}};note='b = '+b+' m/s   ·   Cost = '+fmt(f(t,b));if(!webgl)note+='   ·   Contour view';
+xlabel='a (m)';ylabel='b (m/s)';if(webgl)extra.scene={xaxis:{title:xlabel},yaxis:{title:ylabel},zaxis:{title:'Cost'}};note='b = '+b+' m/s   ·   Cost = '+fmt(f(t,b));if(!webgl)note+='   ·   Contour view';
 }
 out.textContent=t+'   ·   '+note;
-if(window.Plotly)Plotly.react(plot,data,{paper_bgcolor:'#101923',plot_bgcolor:'#101923',font:{color:'#f0f5ff'},margin:{l:65,r:18,t:12,b:48},showlegend:false,uirevision:id,xaxis:{title:xlabel,gridcolor:'#29394d'},yaxis:{title:ylabel,gridcolor:'#29394d',...extra.yaxis},scene:extra.scene},{responsive:true,displayModeBar:false,scrollZoom:false});
+if(window.Plotly)Plotly.react(plot,data,{paper_bgcolor:'#101923',plot_bgcolor:'#101923',font:{color:'#f0f5ff'},margin:{l:65,r:18,t:12,b:48},showlegend:false,uirevision:id,xaxis:{title:xlabel,gridcolor:'#29394d'},yaxis:{title:ylabel,gridcolor:'#29394d',...extra.yaxis},...(extra.scene ? {scene:extra.scene} : {})},{responsive:true,displayModeBar:false,scrollZoom:false});
 }
 let ready=false;function start(){if(!ready){ready=true;draw()}}
 panel.querySelectorAll('input').forEach(node=>node.addEventListener('input',()=>{ready=true;draw()}));
