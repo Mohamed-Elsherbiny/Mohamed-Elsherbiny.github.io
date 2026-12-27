@@ -926,9 +926,65 @@ P^+&=(I-KC)P&(3.2)
 
     <section class="slide" id="ekf-intro">
       <div class="badge">Slide 26</div>
-      <h2>Enter the Extended Kalman Filter</h2>
-<div class="worked"><h3>Why can’t we use one fixed sensor multiplier?</h3><p>A sensor squares its input. Moving from 2 to 2.1 raises its output from 4 to 4.41. Moving from 5 to 5.1 raises it from 25 to 26.01. The same step gives different changes.</p>
-<details class="walk"><summary>Build a local linear model</summary><p>Expand \((2+d)^2=4+4d+d^2\). For \(d=0.1\), dropping the last term misses only 0.01. The local slope is 4. With several inputs, change one at a time and collect all slopes in a Jacobian. If the reading is 4.5, the innovation is 4.5 − 4 = 0.5. Use the actual nonlinear prediction for the reading and the local slope for uncertainty.</p></details><details class="walk"><summary>Run one nonlinear update before generalizing</summary><p>At a prediction of 2 with variance 1, use sensor variance 4 and slope 4. Innovation variance is 4² × 1 + 4 = 20. Gain is 4/20 = 0.2. The new estimate is 2 + 0.2 × 0.5 = 2.1 and variance is (1 − 0.2 × 4) × 1 = 0.2.</p><p>For independent additive noise, evaluate the motion Jacobian F at the last corrected state and the sensor Jacobian H at the prediction.</p>
+      <h2>Why extend the Kalman filter?</h2>
+<p>Suppose our state estimate is Gaussian, centered at 2. We can describe the whole bell curve with just its mean and variance. <strong>Can we still do that after the sensor transforms the state?</strong> First, leave measurement noise out of the picture.</p>
+<style>
+#ekf-demo{background:#101622;border:1px solid #334155;border-radius:14px;padding:16px;color:#e2e8f0}
+#ekf-demo .triplet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+#ekf-demo figure{margin:0;text-align:center;font-size:14px}
+#ekf-demo svg{display:block;width:100%;font:13px system-ui}
+#ekf-demo label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#ekf-demo input[type=range]{flex:1;min-width:100px;accent-color:#67e8f9}
+#ekf-demo input[type=checkbox]{width:auto}
+#ekf-demo output{font-variant-numeric:tabular-nums}
+@media(max-width:850px){#ekf-demo .triplet{grid-template-columns:1fr}#ekf-demo figure{width:100%;max-width:330px;margin:auto}}
+</style>
+<div id="ekf-demo">
+<label>Input standard deviation σ <input type="range" min="0.2" max="1.2" step="0.1" value="1" id="ekf-spread"><output id="ekf-sigma">1.0</output></label>
+<div class="triplet"></div>
+<label><input type="checkbox" id="ekf-overlay" checked> Show the dashed EKF tangent and its Gaussian prediction</label>
+<div class="triplet"></div>
+<div id="ekf-result" aria-live="polite"></div>
+<small>Read each row from left to right. The dots mark the mean input and one standard deviation on either side. Output bars show probability in equal-width intervals. Both rows use the same scales.</small>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('ekf-demo'), rows=root.querySelectorAll('.triplet'), spread=root.querySelector('#ekf-spread'), overlay=root.querySelector('#ekf-overlay');
+function draw(){
+ const s=+spread.value, a=x=>4*x-4,b=x=>x*x, gold='#fbbf24',blue='#67e8f9',green='#5eead4',pink='#fda4af';
+ root.querySelector('#ekf-sigma').textContent=s.toFixed(1);
+ const bins=[Array(72).fill(0),Array(72).fill(0)];
+ for(let i=-24000;i<=24000;i++){
+  const z=i/4000,x=2+s*z,w=Math.exp(-z*z/2)/(4000*Math.sqrt(2*Math.PI));
+  [a(x),b(x)].forEach((y,j)=>{const k=Math.floor((y+12)*2);if(k>=0&&k<72)bins[j][k]+=w});
+ }
+ const top=Math.max(...bins[0],...bins[1])*1.1;
+ function chart(title,lo,hi,ticks,low,high,yt,paint){
+  const X=x=>36+246*(x-lo)/(hi-lo),Y=y=>151-138*(y-low)/(high-low);
+  const label=(x,y,t)=>'<text fill="#cbd5e1" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>';
+  const grid=yt.map(v=>'<path stroke="#334155" d="M36 '+Y(v)+'h246"/>'+label(16,Y(v)+4,v)).join('');
+  const curve=(fn,c,dash=false)=>'<path fill="none" stroke="'+c+'" stroke-width="2.5" '+(dash?'stroke-dasharray="6 4"':'')+' d="'+Array.from({length:301},(_,i)=>{const x=lo+(hi-lo)*i/300;return (i?'L':'M')+X(x).toFixed(2)+' '+Y(fn(x)).toFixed(2)}).join('')+'"/>';
+  const dots=fn=>[-1,0,1].map(i=>{const x=2+i*s;return '<circle cx="'+X(x)+'" cy="'+Y(fn(x))+'" r="4" fill="'+(i?pink:'#fff')+'" stroke="#101622"/>'}).join('');
+  return '<figure><figcaption>'+title+'</figcaption><svg viewBox="0 0 300 180" role="img" aria-label="'+title+'">'+grid+'<path stroke="#94a3b8" d="M36 13V151H282"/>'+ticks.map(v=>label(X(v),170,v)).join('')+paint(X,Y,curve,dots)+'</svg></figure>';
+ }
+ const g=x=>Math.exp(-0.5*((x-2)/s)**2)/(s*Math.sqrt(2*Math.PI));
+ const input=chart('Gaussian input · density',-2,6,[-2,0,2,4,6],0,1.12*g(2),[0,+g(2).toFixed(2)],(X,Y,line,dots)=>line(g,blue)+dots(g));
+ rows.forEach((row,j)=>{
+ const f=j?b:a,c=j?gold:green,show=j&&overlay.checked;
+ row.innerHTML=input+chart(j?'Nonlinear · y = x²':'Linear + offset · y = 4x − 4',-2,6,[-2,0,2,4,6],-12,36,[-12,0,12,24,36],(X,Y,line,dots)=>line(f,c)+(show?line(a,green,true):'')+dots(f))+
+ chart(j?'Output · right-skewed':'Output · Gaussian',-12,24,[-12,-6,0,6,12,18,24],0,top,[0,+((top*.9).toFixed(2))],(X,Y,line)=>bins[j].map((p,k)=>'<rect x="'+X(-12+k/2)+'" y="'+Y(p)+'" width="3.1" height="'+(151-Y(p))+'" fill="'+c+'"/>').join('')+(show?line(y=>g((y+4)/4)/8,green,true):''));
+ });
+ root.querySelector('#ekf-result').innerHTML='<p>For x², the true mean is <b style="color:'+gold+'">'+(4+s*s).toFixed(2)+'</b>. The EKF predicts <b style="color:'+green+'">4.00</b>. The gap is σ² = '+(s*s).toFixed(2)+'.</p>';
+}
+root.addEventListener('input',draw);draw();
+})();
+</script>
+<p><strong>Start at σ = 1.</strong> The inputs 1, 2 and 3 are equally spaced. The straight line sends them to 0, 4 and 8. Every interval stretches by the same factor, so the bell shape survives. In general, if X is Gaussian, aX + b is Gaussian with mean aμ + b and variance a²σ² for nonzero a.</p>
+<p><strong>Now square those same inputs.</strong> They land at 1, 4 and 9. The left gap is 3 and the right gap is 5. Values crowd together near zero and spread out at the high end. Squaring also maps both signs to the same nonnegative value. A Gaussian cannot describe this output exactly.</p>
+<p><strong>Why does the mean move?</strong> Write X = 2 + d, where d has mean zero. Then X² = 4 + 4d + d². The deviations cancel on average, but their squares contribute σ². That is why the mean of the squared readings is 5 when σ = 1, even though the square of the mean is 4.</p>
+<p>Reduce σ to 0.2. Most of the input now lies where the tangent follows the curve closely. Dropping d² gives 4 + 4d = 4X − 4, exactly the first row. The EKF uses the nonlinear function to predict the reading and its local slope to propagate uncertainty. It recomputes that slope as the estimate moves.</p>
+<div class="worked"><h3>How does the slope change as the state moves?</h3><p>A sensor squares its input. Moving from 2 to 2.1 raises its output from 4 to 4.41. Moving from 5 to 5.1 raises it from 25 to 26.01. The same step gives different changes.</p>
+<details class="walk"><summary>Build a local linear model</summary><p>Expand \((2+d)^2=4+4d+d^2\). For \(d=0.1\), dropping the last term misses only 0.01. The local slope is 4. With several inputs, change one at a time and collect all slopes in a Jacobian. If the reading is 4.5, the innovation is 4.5 − 4 = 0.5. Use the actual nonlinear prediction for the reading and the local slope for uncertainty.</p></details><details class="walk"><summary>Run one nonlinear update before generalizing</summary><p>Return to σ = 1. Now add independent, zero-mean sensor noise with variance 4. At a prediction of 2, the slope is 4. The EKF predicts a reading of 4 and a measurement variance of 16 before noise. The exact variance of X² is 16σ² + 2σ⁴ = 18 here. Innovation variance is 4² × 1 + 4 = 20. Gain is 4/20 = 0.2. The new estimate is 2 + 0.2 × 0.5 = 2.1 and variance is (1 − 0.2 × 4) × 1 = 0.2.</p><p>For independent additive noise, evaluate the motion Jacobian F at the last corrected state and the sensor Jacobian H at the prediction.</p>
 \[\begin{aligned}m&=f(\hat x^+_{\rm old},u),& P&=FP^+_{\rm old}F^\top+Q\\e&=y-h(m),&S&=HPH^\top+R\\K&=PH^\top S^{-1},&\hat x^+&=m+Ke\\P^+&=(I-KH)P.\end{aligned}\]</details></div>
 
       <p>
